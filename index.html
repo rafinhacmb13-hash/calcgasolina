@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Painel de cálculo de combustível por bairro para Balneário Camboriú, Camboriú e Itajaí, com saída no CEP 88340-608." />
+  <title>Painel de Rotas e Combustível</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-mark">KM</div>
+        <div>
+          <p class="eyebrow">Base operacional · CEP 88340-608</p>
+          <h1>Painel de Rotas e Combustível</h1>
+          <p class="subtitle">Cálculo automático de km, litros e custo de gasolina por bairro.</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-ghost" id="printBtn" type="button">Imprimir</button>
+        <button class="btn btn-primary" id="exportBtn" type="button">Exportar CSV</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero-grid">
+        <article class="card card-strong simulator-card">
+          <div class="section-title-row">
+            <div>
+              <p class="eyebrow">Simulador rápido</p>
+              <h2>Calcule a viagem por bairro</h2>
+            </div>
+            <span class="pill" id="selectedCityPill">Destino</span>
+          </div>
+
+          <div class="form-grid compact">
+            <label>
+              Cidade
+              <select id="citySelect"></select>
+            </label>
+            <label>
+              Bairro / localidade
+              <select id="neighborhoodSelect"></select>
+            </label>
+            <label>
+              Tipo de viagem
+              <select id="tripMode">
+                <option value="round">Ida e volta</option>
+                <option value="oneway">Somente ida</option>
+              </select>
+            </label>
+            <label>
+              Quantidade de viagens
+              <input id="tripQty" type="number" min="1" step="1" value="1" />
+            </label>
+          </div>
+
+          <div class="result-panel" id="mainResult">
+            <div>
+              <span>KM total</span>
+              <strong id="resultKm">0 km</strong>
+            </div>
+            <div>
+              <span>Gasolina</span>
+              <strong id="resultLiters">0 L</strong>
+            </div>
+            <div>
+              <span>Custo combustível</span>
+              <strong id="resultFuel">R$ 0,00</strong>
+            </div>
+            <div>
+              <span>Taxa sugerida</span>
+              <strong id="resultFee">R$ 0,00</strong>
+            </div>
+          </div>
+
+          <div class="route-actions">
+            <a class="btn btn-secondary" id="mapLink" href="#" target="_blank" rel="noopener">Abrir rota no mapa</a>
+            <button class="btn btn-ghost" id="copyTextBtn" type="button">Copiar resumo</button>
+          </div>
+          <p class="helper-text" id="copyFeedback">As distâncias são uma base operacional inicial e podem ser ajustadas no painel.</p>
+        </article>
+
+        <aside class="card settings-card">
+          <div class="section-title-row small">
+            <div>
+              <p class="eyebrow">Parâmetros</p>
+              <h2>Configuração do cálculo</h2>
+            </div>
+          </div>
+          <div class="form-grid one-col">
+            <label>
+              Ponto de partida
+              <input id="originInput" type="text" value="Rua São Pedro, São Francisco de Assis, Camboriú - SC, 88340-608" />
+            </label>
+            <label>
+              Consumo médio do veículo · km/L
+              <input id="consumptionInput" type="number" min="1" step="0.1" value="8.5" />
+            </label>
+            <label>
+              Preço gasolina · R$/L
+              <input id="fuelPriceInput" type="number" min="0" step="0.01" value="6.20" />
+            </label>
+            <label>
+              Folga operacional · %
+              <input id="marginInput" type="number" min="0" step="1" value="15" />
+            </label>
+            <label>
+              Taxa mínima de deslocamento · R$
+              <input id="minFeeInput" type="number" min="0" step="1" value="25" />
+            </label>
+          </div>
+          <div class="settings-actions">
+            <button class="btn btn-primary full" id="saveSettingsBtn" type="button">Salvar parâmetros</button>
+            <button class="btn btn-ghost full" id="resetBtn" type="button">Restaurar base inicial</button>
+          </div>
+        </aside>
+      </section>
+
+      <section class="stats-grid" id="statsGrid" aria-label="Resumo operacional"></section>
+
+      <section class="content-grid">
+        <article class="card table-card">
+          <div class="section-title-row">
+            <div>
+              <p class="eyebrow">Mapa de atendimento</p>
+              <h2>Todos os bairros cadastrados</h2>
+            </div>
+            <div class="toolbar">
+              <input id="searchInput" class="search-input" type="search" placeholder="Buscar bairro ou cidade..." />
+              <select id="sortSelect" class="small-select">
+                <option value="city">Ordenar por cidade</option>
+                <option value="distanceAsc">Menor distância</option>
+                <option value="distanceDesc">Maior distância</option>
+                <option value="costDesc">Maior custo</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="legend-row">
+            <span><i class="dot zone-close"></i> Próximo</span>
+            <span><i class="dot zone-mid"></i> Médio</span>
+            <span><i class="dot zone-far"></i> Distante</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cidade</th>
+                  <th>Bairro / localidade</th>
+                  <th>Zona</th>
+                  <th>KM ida</th>
+                  <th>KM total</th>
+                  <th>Litros</th>
+                  <th>Custo</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="routesTable"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <aside class="card insights-card">
+          <div class="section-title-row small">
+            <div>
+              <p class="eyebrow">Análise automática</p>
+              <h2>Leitura da região</h2>
+            </div>
+          </div>
+          <div id="insightsList" class="insights-list"></div>
+          <div class="chart-card">
+            <h3>Custo médio por cidade</h3>
+            <div id="cityChart" class="bar-chart"></div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="card editor-card">
+        <div class="section-title-row">
+          <div>
+            <p class="eyebrow">Base editável</p>
+            <h2>Adicionar ou ajustar bairro manualmente</h2>
+          </div>
+          <span class="pill">Salvo no navegador</span>
+        </div>
+        <div class="form-grid editor-grid">
+          <label>
+            Cidade
+            <select id="newCityInput">
+              <option>Balneário Camboriú</option>
+              <option>Camboriú</option>
+              <option>Itajaí</option>
+              <option>Outra região</option>
+            </select>
+          </label>
+          <label>
+            Bairro / destino
+            <input id="newNameInput" type="text" placeholder="Ex.: Bairro novo" />
+          </label>
+          <label>
+            KM somente ida
+            <input id="newDistanceInput" type="number" min="0" step="0.1" placeholder="Ex.: 12.5" />
+          </label>
+          <label>
+            Observação
+            <input id="newNoteInput" type="text" placeholder="Ex.: rota pela BR-101" />
+          </label>
+          <button class="btn btn-primary add-btn" id="addRouteBtn" type="button">Adicionar / atualizar</button>
+        </div>
+      </section>
+
+      <section class="card notes-card">
+        <h2>Como usar no dia a dia</h2>
+        <div class="notes-grid">
+          <div>
+            <strong>1. Ajuste o consumo real</strong>
+            <p>Informe o consumo médio do veículo carregado. Para utilitário carregado, uma base conservadora é melhor.</p>
+          </div>
+          <div>
+            <strong>2. Atualize o preço da gasolina</strong>
+            <p>Altere o preço por litro sempre que abastecer ou quando houver reajuste.</p>
+          </div>
+          <div>
+            <strong>3. Confira rotas críticas</strong>
+            <p>Para bairros distantes, abra o mapa, confirme o caminho e ajuste o KM ida na tabela.</p>
+          </div>
+          <div>
+            <strong>4. Use a taxa sugerida</strong>
+            <p>A taxa sugerida inclui combustível, folga e mínimo operacional. Ela não substitui sua precificação final.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="editModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+      <div class="section-title-row">
+        <div>
+          <p class="eyebrow">Ajustar rota</p>
+          <h2 id="editTitle">Editar KM do bairro</h2>
+        </div>
+        <button class="icon-btn" id="closeModalBtn" type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="form-grid one-col">
+        <label>
+          Bairro
+          <input id="editNameInput" type="text" readonly />
+        </label>
+        <label>
+          KM somente ida
+          <input id="editKmInput" type="number" min="0" step="0.1" />
+        </label>
+        <label>
+          Observação
+          <input id="editNoteInput" type="text" />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="deleteRouteBtn" type="button">Excluir</button>
+        <button class="btn btn-primary" id="saveRouteBtn" type="button">Salvar alteração</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
